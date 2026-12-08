@@ -41,7 +41,6 @@ SOURCE_SUFFIXES = {".c", ".cc", ".cpp", ".cxx", ".h", ".hh", ".hpp", ".S"}
 BINARY_SUFFIXES = {".a", ".o", ".obj"}
 SKIP_DIRS = {".git", "build", ".pio"}
 ALLOWED_OWNER = "launcher_contract"
-COMMENT = re.compile(r"//[^\n]*|/\*.*?\*/", re.S)
 
 MARK_VALID_WHY = (
     "confirms the play as valid, so reset and power-cycle keep booting it "
@@ -112,12 +111,43 @@ def called(text, symbol):
     return re.search(r"\b" + re.escape(symbol) + r"\s*\(", text) is not None
 
 
+def strip_comments(text):
+    """Replace comments with whitespace, preserving quoted text and newlines."""
+    parts = []
+    start = i = 0
+    quote = None
+    while i < len(text):
+        char = text[i]
+        if quote:
+            if char == "\\":
+                i += 2
+                continue
+            if char == quote or char == "\n":
+                quote = None
+        elif char in "\"'":
+            quote = char
+        elif char == "/" and text[i + 1:i + 2] in ("/", "*"):
+            if text[i + 1] == "/":
+                end = text.find("\n", i + 2)
+                if end == -1:
+                    end = len(text)
+            else:
+                closing = text.find("*/", i + 2)
+                end = len(text) if closing == -1 else closing + 2
+            parts.extend((text[start:i], " ", "\n" * text.count("\n", i, end)))
+            start = i = end
+            continue
+        i += 1
+    parts.append(text[start:])
+    return "".join(parts)
+
+
 def scan_sources(roots, report):
     has_ota_begin = False
     for root, path in iter_files(roots):
         rel = f"{root.name}/{path.relative_to(root)}"
         if path.suffix in SOURCE_SUFFIXES:
-            text = COMMENT.sub("", path.read_text(encoding="utf-8", errors="replace"))
+            text = strip_comments(path.read_text(encoding="utf-8", errors="replace"))
             for symbol in SYMBOLS:
                 if called(text, symbol) and not (symbol != MARK_VALID and is_allowed(rel)):
                     report.add(symbol, rel, "source")
