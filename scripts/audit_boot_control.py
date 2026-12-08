@@ -41,6 +41,7 @@ SOURCE_SUFFIXES = {".c", ".cc", ".cpp", ".cxx", ".h", ".hh", ".hpp", ".S"}
 BINARY_SUFFIXES = {".a", ".o", ".obj"}
 SKIP_DIRS = {".git", "build", ".pio"}
 ALLOWED_OWNER = "launcher_contract"
+C_PP_NUMBER = re.compile(r"(?:[0-9]|\.[0-9])(?:[eEpP][+-]|[A-Za-z0-9_.]|'[A-Za-z0-9_])*")
 
 MARK_VALID_WHY = (
     "confirms the play as valid, so reset and power-cycle keep booting it "
@@ -126,6 +127,13 @@ def strip_comments(text):
                 quote = None
         elif char in "\"'":
             quote = char
+        elif char in "0123456789." and (
+            i == 0 or not (text[i - 1].isalnum() or text[i - 1] == "_")
+        ):
+            number = C_PP_NUMBER.match(text, i)
+            if number:
+                i = number.end()
+                continue
         elif char == "/" and text[i + 1:i + 2] in ("/", "*"):
             if text[i + 1] == "/":
                 end = text.find("\n", i + 2)
