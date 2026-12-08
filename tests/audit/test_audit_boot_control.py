@@ -75,6 +75,52 @@ class AuditTest(unittest.TestCase):
         self.assertIn("BLOCKER", out)
         self.assertIn("components/cloud/cloud.c", out)
 
+    def test_mark_valid_after_quoted_line_comment_marker_blocks(self):
+        self.write("main/app.c",
+                   f'void go(void) {{ puts("see http://example.com"); {MARK_VALID}(); }}\n')
+        code, out = self.run_audit()
+        self.assertEqual(code, 1, out)
+        self.assertIn(f"BLOCKER: {MARK_VALID} in play/main/app.c", out)
+
+    def test_mark_valid_between_quoted_block_comment_markers_blocks(self):
+        self.write("main/app.c",
+                   f'void go(void) {{ puts("/*"); {MARK_VALID}(); puts("*/"); }}\n')
+        code, out = self.run_audit()
+        self.assertEqual(code, 1, out)
+        self.assertIn(f"BLOCKER: {MARK_VALID} in play/main/app.c", out)
+
+    def test_mark_valid_after_escaped_string_quote_and_char_literal_blocks(self):
+        self.write("main/app.c",
+                   r"""void go(void) { putchar('"'); puts("see \"http://example.com"); """
+                   f"{MARK_VALID}(); }}\n")
+        code, out = self.run_audit()
+        self.assertEqual(code, 1, out)
+        self.assertIn(f"BLOCKER: {MARK_VALID} in play/main/app.c", out)
+
+    def test_actual_comments_after_quoted_markers_are_ignored(self):
+        self.write("main/app.c",
+                   r"""void go(void) { putchar('\''); puts("/*"); """
+                   f"// {MARK_VALID}();\n"
+                   f"/*\n{MARK_VALID}();\n*/\n}}\n")
+        code, out = self.run_audit()
+        self.assertEqual(code, 0, out)
+
+    def test_mark_valid_after_block_comment_and_digit_separator_blocks(self):
+        for number in ("1'000", "0xFF'FF", ".1'25"):
+            with self.subTest(number=number):
+                self.write("main/app.cpp",
+                           f"void go() {{ auto n = {number}; /*\n"
+                           f" // */ {MARK_VALID}(); }}\n")
+                code, out = self.run_audit()
+                self.assertEqual(code, 1, out)
+                self.assertIn(f"BLOCKER: {MARK_VALID} in play/main/app.cpp", out)
+
+    def test_line_comment_after_digit_separator_is_ignored(self):
+        self.write("main/app.cpp",
+                   f"void go() {{ auto n = 1'000; // {MARK_VALID}();\n}}\n")
+        code, out = self.run_audit()
+        self.assertEqual(code, 0, out)
+
     def test_mark_valid_in_managed_component_blocks(self):
         self.write("managed_components/vendor__sdk/src/ota.cpp",
                    f"void go() {{ {MARK_VALID} (); }}\n")
