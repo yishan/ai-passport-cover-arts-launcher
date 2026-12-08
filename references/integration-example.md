@@ -50,11 +50,14 @@ Boot-control audit: /work/pixel-garden
 
 What the agent finds, and what each finding means:
 
-- **Input event:** the BSP already emits `BSP_BTN_LONG`, with
-  `CONFIG_BSP_LONG_PRESS_MS=1500`. Reuse it; do not add GPIO timing.
+- **Input event:** the BSP (`bsp_button.h`) defines `BSP_BTN_UP`/`BSP_BTN_DOWN`/`BSP_BTN_OK`
+  and `bsp_btn_ev_t` (`BSP_BTN_PRESS`, `BSP_BTN_CLICK`, `BSP_BTN_DOUBLE`,
+  `BSP_BTN_LONG`), with a 1500 ms long-press default. Reuse `BSP_BTN_LONG`; do
+  not add GPIO timing. Because `bsp_button_init()` callbacks run in the shared
+  `esp_timer` task, the callback only enqueues events to `input_task()`.
 - **Cover state:** there is no state called "cover". `APP_STATE_TITLE` is the
   cover: it is the first scene after boot, it shows the play's art with
-  "Press A", and results return to it. Match on behavior, not on the word.
+  "Press OK", and results return to it. Match on behavior, not on the word.
 - **Why the gate matters:** in `APP_STATE_GARDEN`, Up Long waters every plant.
   A global listener would break gameplay.
 - **Dispatch point:** `input_task()` in `main/app.c` is the only reader of the
@@ -95,7 +98,7 @@ then:
 ```diff
 --- a/main/app.c
 +++ b/main/app.c
- #include "bsp_buttons.h"
+ #include "bsp_button.h"
 +#include "esp_err.h"
 +#include "esp_log.h"
 +#include "launcher_contract.h"
@@ -144,9 +147,14 @@ if (input.btn == BSP_BTN_UP && input.event == BSP_BTN_LONG) {
 s_state = scene_handle_input(s_state, &input);
 if (s_state == APP_STATE_TITLE && input.btn == BSP_BTN_UP) { /* ... */ }
 
-/* Wrong: interrupt, timer, or LVGL callback context. The restart can land in
- * the middle of a flash write or while a lock is held. */
-static void up_long_cb(lv_event_t *e) { launcher_contract_return_to_factory(); }
+/* Wrong: interrupt, timer, or LVGL callback context. On AI Passport hardware,
+ * bsp_button_init() callbacks run in the esp_timer task; enqueue the event to
+ * an input task instead of restarting here. */
+static void on_button(bsp_btn_t btn, bsp_btn_ev_t ev, void *user) {
+    if (btn == BSP_BTN_UP && ev == BSP_BTN_LONG) {
+        launcher_contract_return_to_factory();
+    }
+}
 
 /* Wrong: hardcoded address. Partition layouts differ between devices. */
 esp_partition_pos_t pos = { .offset = 0x10000, .size = 0x100000 };

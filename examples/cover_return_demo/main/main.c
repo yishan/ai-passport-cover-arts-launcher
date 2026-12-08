@@ -19,9 +19,9 @@ void game_handle_input(app_state_t state, const bsp_input_t *input)
 {
     switch (state) {
     case APP_STATE_TITLE:
-        if (input->btn == BSP_BTN_A && input->event == BSP_BTN_PRESS) {
+        if (input->btn == BSP_BTN_OK && input->event == BSP_BTN_CLICK) {
             s_state = APP_STATE_GAME;
-        } else if (input->btn == BSP_BTN_B && input->event == BSP_BTN_PRESS) {
+        } else if (input->btn == BSP_BTN_DOWN && input->event == BSP_BTN_CLICK) {
             s_state = APP_STATE_SETTINGS;
         }
         break;
@@ -33,7 +33,7 @@ void game_handle_input(app_state_t state, const bsp_input_t *input)
     case APP_STATE_PAUSE:
     case APP_STATE_SETTINGS:
     case APP_STATE_RESULTS:
-        if (input->btn == BSP_BTN_B && input->event == BSP_BTN_PRESS) {
+        if (input->btn == BSP_BTN_OK && input->event == BSP_BTN_CLICK) {
             s_state = APP_STATE_TITLE;
         }
         break;
@@ -55,7 +55,12 @@ static void input_task(void *arg)
 
 void app_main(void)
 {
-    /* A real play's BSP posts debounced button events to this queue. */
+    /*
+     * On AI Passport hardware, register a bsp_btn_cb_t via bsp_button_init()
+     * that only enqueues (btn, ev) into s_input_queue: the callback runs in
+     * the shared esp_timer task, so launcher_contract_return_to_factory() must
+     * be called from input_task(), never from the callback itself.
+     */
     s_input_queue = xQueueCreate(8, sizeof(bsp_input_t));
     xTaskCreate(input_task, "input", 4096, NULL, 5, NULL);
 

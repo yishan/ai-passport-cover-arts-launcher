@@ -49,4 +49,8 @@ linked build.
 - Boot-control audit of the release build: no blocker.
 - Reset from the play: Launcher appears.
 - Power-cycle from the play: Launcher appears.
+- Deep-sleep wake from the play: returns to the active play rather than the
+  Launcher (since SAN-19, the Launcher automatically resumes the last staged
+  play on deep-sleep wake; only reset, power-cycle, or cover-page Up Long
+  returns to the Launcher).
 - Missing/invalid factory in a controlled test: no reboot loop; error is logged.

@@ -2,24 +2,29 @@
 #define DEMO_BSP_H
 
 /*
- * Stand-in for a play's BSP input types. A real play already has debounced
- * semantic events like these; reuse them instead of timing GPIOs again.
+ * Stand-in for the AI Passport BSP button types (components/bsp/include/bsp_button.h).
+ * A real play registers a bsp_btn_cb_t via bsp_button_init(), which runs on the
+ * shared esp_timer task; that callback should only enqueue events to an input task
+ * before calling launcher_contract_return_to_factory().
  */
 typedef enum {
-    BSP_BTN_UP,
+    BSP_BTN_UP = 0,
     BSP_BTN_DOWN,
-    BSP_BTN_A,
-    BSP_BTN_B,
+    BSP_BTN_OK,
 } bsp_btn_t;
 
 typedef enum {
-    BSP_BTN_PRESS,
+    BSP_BTN_PRESS = 0,
+    BSP_BTN_CLICK,
+    BSP_BTN_DOUBLE,
     BSP_BTN_LONG,
-} bsp_btn_event_t;
+} bsp_btn_ev_t;
+
+typedef void (*bsp_btn_cb_t)(bsp_btn_t btn, bsp_btn_ev_t ev, void *user);
 
 typedef struct {
     bsp_btn_t btn;
-    bsp_btn_event_t event;
+    bsp_btn_ev_t event;
 } bsp_input_t;
 
 #endif
