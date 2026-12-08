@@ -139,7 +139,7 @@ static esp_err_t call_helper(void)
     return launcher_contract_return_to_factory();
 }
 
-static void dispatch(app_state_t state, bsp_btn_t btn, bsp_btn_event_t event)
+static void dispatch(app_state_t state, bsp_btn_t btn, bsp_btn_ev_t event)
 {
     bsp_input_t input = { btn, event };
 
@@ -233,7 +233,7 @@ static void test_dispatch_cover_other_inputs_pass_through(void)
     reset_device();
     dispatch(APP_STATE_TITLE, BSP_BTN_UP, BSP_BTN_PRESS);
     dispatch(APP_STATE_TITLE, BSP_BTN_DOWN, BSP_BTN_LONG);
-    dispatch(APP_STATE_TITLE, BSP_BTN_A, BSP_BTN_PRESS);
+    dispatch(APP_STATE_TITLE, BSP_BTN_OK, BSP_BTN_CLICK);
     CHECK(s.restarts == 0);
     CHECK(s.verify_calls == 0);
     CHECK(s.game_calls == 3);

@@ -48,10 +48,13 @@ Boot-control audit: /work/pixel-garden
 
 Agent 的发现及其含义：
 
-- **输入事件：** BSP 已经提供 `BSP_BTN_LONG`，且
-  `CONFIG_BSP_LONG_PRESS_MS=1500`。直接复用，不新增 GPIO 计时。
+- **输入事件：** BSP（`bsp_button.h`）提供 `BSP_BTN_UP`/`BSP_BTN_DOWN`/`BSP_BTN_OK`
+  与 `bsp_btn_ev_t`（`BSP_BTN_PRESS`、`BSP_BTN_CLICK`、`BSP_BTN_DOUBLE`、
+  `BSP_BTN_LONG`），长按默认 1500 ms。直接复用 `BSP_BTN_LONG`，不新增 GPIO 计时。
+  由于 `bsp_button_init()` 回调运行在共享的 `esp_timer` 任务中，回调里只把事件
+  入队给 `input_task()`。
 - **封面状态：** 代码里没有叫 “cover” 的状态。`APP_STATE_TITLE` 就是封面：
-  开机后第一个场景，显示玩法主视觉和 “Press A”，结算后也回到这里。按行为
+  开机后第一个场景，显示玩法主视觉和 “Press OK”，结算后也回到这里。按行为
   判断，不按命名判断。
 - **为什么必须门控：** 在 `APP_STATE_GARDEN` 中，Up Long 表示给所有植物浇水。
   全局监听会破坏玩法。
@@ -88,7 +91,7 @@ Agent 的发现及其含义：
 ```diff
 --- a/main/app.c
 +++ b/main/app.c
- #include "bsp_buttons.h"
+ #include "bsp_button.h"
 +#include "esp_err.h"
 +#include "esp_log.h"
 +#include "launcher_contract.h"
@@ -137,9 +140,14 @@ if (input.btn == BSP_BTN_UP && input.event == BSP_BTN_LONG) {
 s_state = scene_handle_input(s_state, &input);
 if (s_state == APP_STATE_TITLE && input.btn == BSP_BTN_UP) { /* ... */ }
 
-/* Wrong: interrupt, timer, or LVGL callback context. The restart can land in
- * the middle of a flash write or while a lock is held. */
-static void up_long_cb(lv_event_t *e) { launcher_contract_return_to_factory(); }
+/* Wrong: interrupt, timer, or LVGL callback context. On AI Passport hardware,
+ * bsp_button_init() callbacks run in the esp_timer task; enqueue the event to
+ * an input task instead of restarting here. */
+static void on_button(bsp_btn_t btn, bsp_btn_ev_t ev, void *user) {
+    if (btn == BSP_BTN_UP && ev == BSP_BTN_LONG) {
+        launcher_contract_return_to_factory();
+    }
+}
 
 /* Wrong: hardcoded address. Partition layouts differ between devices. */
 esp_partition_pos_t pos = { .offset = 0x10000, .size = 0x100000 };

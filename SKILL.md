@@ -79,9 +79,11 @@ game_handle_input(input);
 Adapt names to the project; preserve the guard's meaning. Gate on the state
 that received the event, before the play's own handler can change it. The
 helper logs the failing step under the `launcher_contract` tag; the caller's
-log adds the play's context. Call the helper from
-the input/application task, not a GPIO, timer, or LVGL callback. If the play
-must save state, complete a bounded save before calling the helper.
+log adds the play's context. Call the helper from the input/application task,
+not a GPIO, timer, or LVGL callback — on AI Passport hardware,
+`bsp_button_init()` callbacks run in the shared `esp_timer` task, so enqueue
+events to an input task first. If the play must save state, complete a bounded
+save before calling the helper.
 
 Do not call `esp_ota_mark_app_valid_cancel_rollback()` when the installation
 relies on the Launcher's one-shot OTA behavior. Reset or power-cycle must remain
